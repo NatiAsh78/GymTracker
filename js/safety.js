@@ -1,16 +1,6 @@
-// A hold lives independently of workout history, so deleting a workout cannot clear it.
-let progressionSafety={loaded:false,blocked:true};
-async function loadProgressionSafety() {
-  progressionSafety={loaded:false,blocked:true};
-  const {data,error}=await supabaseClient.from('progression_holds').select('client_request_id').limit(1);
-  if(error)throw error;
-  progressionSafety={loaded:true,blocked:data.length>0};
-}
-function workoutSafety() {
-  return {...progressionSafety,symptoms:draft?.symptoms||[]};
-}
+// Symptom reports are informational. They never require medical clearance.
 function renderSafetyCheck() {
-  return `<div class="top-card safety-check"><h2>תחושה כללית ותסמינים</h2><p>סמן תסמינים שהופיעו במהלך האימון או אחריו. הדיווח נשמר גם אם לא הושלם האימון.</p><div class="symptom-options">${Object.entries(SYMPTOMS).map(([code,label])=>`<label><input type="checkbox" data-symptom="${code}" ${draft.symptoms?.includes(code)?'checked':''}> ${label}</label>`).join('')}<label><input type="checkbox" id="noSymptoms" ${draft.symptomsReviewed&&!draft.symptoms?.length?'checked':''}> לא היו תסמינים אלה</label></div><button class="btn btn-secondary" id="reportSymptoms">שמור דיווח תסמינים כעת</button><p class="info-note">דיווח ללא תסמינים אינו מסיר חסימה רפואית קיימת.</p><p id="safetyStatus" role="status" aria-live="polite"></p></div>`;
+  return `<div class="top-card safety-check"><h2>תחושה כללית ותסמינים (לא חובה)</h2><p>אפשר לדווח על תסמינים שהופיעו במהלך האימון או אחריו.</p><div class="symptom-options">${Object.entries(SYMPTOMS).map(([code,label])=>`<label><input type="checkbox" data-symptom="${code}" ${draft.symptoms?.includes(code)?'checked':''}> ${label}</label>`).join('')}<label><input type="checkbox" id="noSymptoms" ${draft.symptomsReviewed&&!draft.symptoms?.length?'checked':''}> לא היו תסמינים אלה</label></div><button class="btn btn-secondary" id="reportSymptoms">שמור דיווח תסמינים כעת</button><p id="safetyStatus" role="status" aria-live="polite"></p></div>`;
 }
 function bindSafetyCheck() {
   document.querySelectorAll('[data-symptom]').forEach(input=>input.addEventListener('change',()=>{
@@ -20,8 +10,6 @@ function bindSafetyCheck() {
     persistDraft();
     if(selected.size){
       draft.symptomRequestId=crypto.randomUUID();persistDraft();
-      progressionSafety.blocked=true;
-      try{localStorage.setItem(`${draftKey}:symptom-hold`,'true');}catch(error){console.warn('Local symptom hold could not be saved',error);}
     }
     renderWorkout();
     if(selected.size)reportDraftSymptoms();
@@ -40,9 +28,9 @@ async function reportDraftSymptoms() {
     draft.symptomRequestId ||= crypto.randomUUID();persistDraft();
     const {error}=await supabaseClient.rpc('report_gym_symptoms',{request_id:draft.symptomRequestId,reported_symptoms:draft.symptoms});
     if(error)throw error;
-    progressionSafety={loaded:true,blocked:true};renderWorkout();
+    renderWorkout();
     const currentStatus=document.getElementById('safetyStatus');
-    if(currentStatus)currentStatus.textContent='התסמינים נשמרו בענן. '+MEDICAL_REVIEW_MESSAGE;
-  }catch(error){console.error('Symptom report failed',error);status.textContent='הדיווח טרם אושר בענן. הוא נשמר בטיוטה וההתקדמות חסומה במכשיר זה. נסה שוב.';}
+    if(currentStatus)currentStatus.textContent='התסמינים נשמרו בענן. '+SYMPTOM_WARNING;
+  }catch(error){console.error('Symptom report failed',error);status.textContent='הדיווח טרם אושר בענן. הוא נשמר בטיוטה; אפשר לנסות שוב.';}
   finally{if(button.isConnected)button.disabled=false;}
 }

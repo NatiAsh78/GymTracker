@@ -18,6 +18,7 @@ globalThis.result={
  unreviewed:nextGoal(ex,[three[0],row(3,120,12,'2026-12-06',{symptomsReviewed:false}),three[2]]),
  wrongSets:nextGoal(ex,[three[0],{...three[1],exercises:[{...three[1].exercises[0],sets:1}]},three[2]]),
  symptom:nextGoal(ex,[...three,row(3,120,12,'2026-12-01',{symptoms:['headache']})]),
+ recentSymptom:nextGoal(ex,[row(3,120,12,'2026-12-08',{symptoms:['headache']}),...three.slice(1)]),
  held:nextGoal(ex,three,undefined,{loaded:true,blocked:true}),failedSafety:nextGoal(ex,three,undefined,{loaded:false,blocked:false}),
  currentSymptom:nextGoal(upper,[],undefined,{loaded:true,blocked:false,symptoms:['nausea']}),
  future:nextGoal(ex,three,'2026-12-03'),oldLower:nextGoal(ex,[{...row(),programVersion:PREVIOUS_PROGRAM_VERSION,exercises:[{exerciseId:'ab_leg_press',weight:130,reps:12,rir:2}]}]),
@@ -36,9 +37,10 @@ assert.match(r.legs.find(e=>e[0]==='ab12_rdl')[5],/לכל דאמבל/);
 assert.equal(r.firstGoal.weight,120);assert.equal(r.two.weight,120);assert.equal(r.three.weight,125);assert.equal(r.three.reps,8);
 assert.equal(r.low.weight,120);assert.equal(r.low.reps,11);assert.equal(r.minimum.weight,115);
 assert.equal(r.tinyWeight.weight,1);
-for(const key of ['unknown','interrupted','changed','unreviewed','wrongSets','unknownAfterSuccess'])assert.equal(r[key].weight,120,key);
-for(const key of ['symptom','held','failedSafety','currentSymptom'])assert.equal(r[key].blocked,true,key);
+for(const key of ['unknown','interrupted','changed','wrongSets','unknownAfterSuccess','recentSymptom'])assert.equal(r[key].weight,120,key);
+for(const key of ['symptom','held','failedSafety','unreviewed'])assert.equal(r[key].weight,125,key);
+for(const key of ['symptom','held','failedSafety','currentSymptom'])assert.notEqual(r[key].blocked,true,key);
 assert.equal(r.future.weight,120);assert.equal(r.oldLower.weight,120);
 assert.equal(r.upper.weight,57.5);assert.equal(r.oldUpperSingle.weight,55);
 assert.ok(r.invalid);assert.equal(r.nullRir,'');assert.equal(r.zeroRir,'');
-console.info('Program checks passed: exact A/B, version continuity, three successes, unknown RIR, symptom holds, fail-closed safety and load resets.');
+console.info('Program checks passed: exact A/B, version continuity, three successes, unknown RIR, no persistent medical gate and load resets.');

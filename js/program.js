@@ -39,7 +39,7 @@ const decemberExercises = PREVIOUS_PROGRAM.filter(ex=>ex.id!=='ab_bulgarian_spli
 decemberExercises.push(prescription('leg_extension','B','ארבע ראשי','פשיטות ברכיים במכונה','Leg Extension',2,10,15,5,{id:'ab12_leg_extension',startWeight:42.5,leg:true}));
 const PROGRAM = DECEMBER_ORDER.map(code=>decemberExercises.find(ex=>ex.id===`ab12_${code}`));
 const SYMPTOMS = {headache:'כאב ראש',nausea:'בחילה',dizziness:'סחרחורת',unusual_fatigue:'תשישות חריגה'};
-const MEDICAL_REVIEW_MESSAGE = 'התקדמות חסומה. מומלץ לפנות להערכה רפואית לפני אימון רגליים נוסף. אימון ללא תסמינים אינו מהווה אישור רפואי ואינו מסיר את החסימה.';
+const SYMPTOM_WARNING = 'דיווחת על תסמינים חריגים. מומלץ לפנות לבדיקה רפואית. זו המלצה בלבד; השימוש באפליקציה אינו מותנה באישור רפואי.';
 const isABVersion = version => [PROGRAM_VERSION,PREVIOUS_PROGRAM_VERSION].includes(version);
 const planExercises = type => PROGRAM.filter(ex => ex.type === type);
 const planExercise = code => PROGRAM.find(ex => ex.id === code);
@@ -97,10 +97,8 @@ function upperBodyGoal(ex, history, date) {
   if (reps >= ex.max) return {weight,reps:ex.max,kind:'warn',text:'הגעת לקצה הטווח. חזור עליו עם RIR ≥ 2 באימון נוסף לפני העלאת משקל.'};
   return {weight,reps:Math.min(ex.max,reps+1),kind:'good',text:'הוסף חזרה אחת באותו משקל, וכוון ל־RIR 2 בסט האחרון.'};
 }
-function nextGoal(ex, history, date=localToday(), safety={loaded:true,blocked:false}) {
+function nextGoal(ex, history, date=localToday()) {
   const rows=rirHistory(ex.id,history,date),last=rows[0];
-  const symptomHold=safety.blocked || safety.loaded===false || (safety.symptoms||[]).length>0 || history.some(s=>(s.symptoms||[]).length>0);
-  if(symptomHold) return {weight:last?Number(last.weight):(ex.startWeight??legacyBaseline(ex,history,date)?.weight??null),reps:last?Math.max(ex.min,Math.min(ex.max,Number(last.reps))):ex.min,kind:'danger',blocked:true,text:safety.loaded===false?'לא ניתן לאמת את מצב הבטיחות בענן. המלצות התקדמות חסומות עד לחידוש החיבור.':MEDICAL_REVIEW_MESSAGE};
   if(!last || !Number.isInteger(last.rir)) {
     if(last)return {weight:Number(last.weight),reps:Math.max(ex.min,Math.min(ex.max,Number(last.reps))),kind:'neutral',text:'RIR לא דווח. חזור על המשקל; ביצוע זה אינו נספר כהצלחה.'};
     if(ex.startWeight!==undefined)return {weight:ex.startWeight,reps:ex.min,kind:'neutral',text:`משקל הפתיחה שסוכם. יעד RIR 3–4; דיווח ללא RIR אינו נספר כהצלחה.`};
@@ -114,9 +112,9 @@ function nextGoal(ex, history, date=localToday(), safety={loaded:true,blocked:fa
     return {weight:targetWeight,reps:Math.max(ex.min,Math.min(ex.max,reps-1)),kind:'warn',text:reps<=ex.min&&!ex.allowZero&&lower===0?'בחר עם המאמן משקל חיובי נמוך יותר. יעד RIR 3–4; אין העלאת משקל.':'הרזרבה נמוכה מהיעד. הפחת עומס וכוֵון ל־RIR 3–4; אין העלאת משקל.'};
   }
   const successful=rows.slice(0,3);
-  const confirmed=successful.length===3 && successful.every(e=>Number(e.weight)===weight && e.reps>=ex.max && Number.isInteger(e.rir) && e.rir>=3 && e.symptomsReviewed && !e.symptoms.length && Number(e.sets)===ex.sets);
+  const confirmed=successful.length===3 && successful.every(e=>Number(e.weight)===weight && e.reps>=ex.max && Number.isInteger(e.rir) && e.rir>=3 && !e.symptoms.length && Number(e.sets)===ex.sets);
   if(reps>=ex.max && confirmed)return {weight:weight+ex.increment,reps:ex.min,kind:'good',text:`שלושה ביצועים רצופים בקצה הטווח עם RIR ≥ 3 וללא תסמינים מדווחים. העלה ב־${ex.increment} ${ex.weightLabel}.`};
-  if(reps>=ex.max)return {weight,reps:ex.max,kind:'warn',text:'חזור על אותו משקל בקצה הטווח. נדרשים שלושה ביצועים רצופים עם RIR ≥ 3, כל הסטים ודיווח סבילות לפני העלאה.'};
+  if(reps>=ex.max)return {weight,reps:ex.max,kind:'warn',text:'חזור על אותו משקל בקצה הטווח. נדרשים שלושה ביצועים רצופים עם RIR ≥ 3, כל הסטים וללא תסמינים מדווחים לפני העלאה.'};
   return {weight,reps:Math.max(ex.min,Math.min(ex.max,reps+1)),kind:'good',text:'הוסף חזרה באותו משקל בתוך הטווח, עם יעד RIR 3–4.'};
 }
 function entryError(ex, entry) {

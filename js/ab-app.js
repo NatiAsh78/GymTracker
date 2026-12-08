@@ -44,7 +44,7 @@ function selectPanel(name) {
 function renderWorkout() {
   const panel=document.getElementById('panel-workout');
   if(flash){notice(flash);flash='';}
-  if(progressionSafety.blocked || !progressionSafety.loaded || draft.symptoms?.length)notice(!progressionSafety.loaded?'לא ניתן לאמת את מצב הבטיחות בענן. המלצות התקדמות חסומות.':MEDICAL_REVIEW_MESSAGE,true);
+  else notice(draft.symptoms?.length?SYMPTOM_WARNING:'',!!draft.symptoms?.length);
   if (!draft.type) {
     const proposed=suggestedType();
     panel.innerHTML=`<div class="top-card chooser"><h1>איזה אימון עושים היום?</h1><p class="section-sub">${historyCache.some(s=>s.programVersion===PROGRAM_VERSION)?'לפי האימון האחרון':'לתחילת התוכנית'} מומלץ אימון ${proposed}. אפשר לבחור את האימון שמתאים לך.</p><div class="choice-grid">${['A','B'].map(type=>`<button class="plan-choice ${type===proposed?'suggested':''}" data-plan="${type}"><strong>${type}</strong><span>${type==='A'?'תאומים · חזה · גב · כתפיים · בטן':'ידיים · רגליים · גב תחתון'}</span><small>${planExercises(type).length} תרגילים · ${planExercises(type).reduce((sum,ex)=>sum+ex.sets,0)} סטים${type===proposed?' · מומלץ':''}</small></button>`).join('')}</div></div>`;
@@ -59,9 +59,8 @@ function renderWorkout() {
       <div class="field"><label for="bodyFat">אחוז שומן (לא חובה)</label><input id="bodyFat" type="number" min="0" max="70" step="0.1" value="${escapeHtml(draft.bodyFat)}"></div></div></div>
     <div class="progress-card"><div><div class="progress-title">התקדמות באימון</div><div class="progress-value" id="progressValue"></div><small id="progressDetails"></small></div><div class="progress-bar" role="progressbar" aria-label="התקדמות באימון" aria-valuemin="0" aria-valuemax="${exercises.length}"><div class="progress-fill" id="progressFill"></div></div></div>
     <p class="section-sub">מזינים את החזרות וה־RIR של סט העבודה האחרון, ואת המשקל ששימש בכל הסטים. בתרגילים לכל צד מדווחים לפי הצד שהצליח פחות. היעד הבא הוא המלצה בלבד.</p>
-    ${renderSafetyCheck()}
     <div class="exercise-list">${exercises.map(renderExerciseCard).join('')}</div>
-    <div class="finish-card"><h2>סיכום האימון</h2><div class="finish-grid"><div class="field"><span class="field-title" id="sessionRatingLabel">איך היה האימון? (לא חובה)</span><div class="rating-row" role="group" aria-labelledby="sessionRatingLabel">${[1,2,3,4,5].map(n=>`<button type="button" class="rating-dot ${Number(draft.rating)===n?'selected':''}" data-rating="${n}" aria-label="דירוג ${n} מתוך 5" aria-pressed="${Number(draft.rating)===n}">${n}</button>`).join('')}</div></div><div class="field full"><label for="sessionNote">הערה לאימון</label><textarea id="sessionNote" rows="3">${escapeHtml(draft.note)}</textarea></div></div><div class="save-row"><button class="btn btn-primary" id="saveWorkoutBtn">שמור אימון</button><button class="btn btn-secondary" id="resetWorkoutBtn">נקה טיוטה</button><span class="section-sub">הטיוטה נשמרת אוטומטית במכשיר</span></div></div>`;
+    <div class="finish-card"><h2>סיכום האימון</h2><div class="finish-grid"><div class="field"><span class="field-title" id="sessionRatingLabel">איך היה האימון? (לא חובה)</span><div class="rating-row" role="group" aria-labelledby="sessionRatingLabel">${[1,2,3,4,5].map(n=>`<button type="button" class="rating-dot ${Number(draft.rating)===n?'selected':''}" data-rating="${n}" aria-label="דירוג ${n} מתוך 5" aria-pressed="${Number(draft.rating)===n}">${n}</button>`).join('')}</div></div><div class="field full"><label for="sessionNote">הערה לאימון</label><textarea id="sessionNote" rows="3">${escapeHtml(draft.note)}</textarea></div></div>${renderSafetyCheck()}<div class="save-row"><button class="btn btn-primary" id="saveWorkoutBtn">שמור אימון</button><button class="btn btn-secondary" id="resetWorkoutBtn">נקה טיוטה</button><span class="section-sub">הטיוטה נשמרת אוטומטית במכשיר</span></div></div>`;
   const fields={sessionDate:'date',bodyWeight:'bodyWeight',bodyFat:'bodyFat',sessionNote:'note'};
   Object.entries(fields).forEach(([id,key])=>document.getElementById(id).addEventListener('input',e=>{
     draft[key]=e.target.value;persistDraft();
@@ -77,7 +76,6 @@ function renderWorkout() {
     persistDraft();
   }));
   bindSafetyCheck();
-  if(progressionSafety.blocked || !progressionSafety.loaded || draft.symptoms?.length)notice(!progressionSafety.loaded?'לא ניתן לאמת את מצב הבטיחות בענן. המלצות התקדמות חסומות.':MEDICAL_REVIEW_MESSAGE,true);
   panel.querySelectorAll('.exercise-card').forEach(card=>bindExerciseCard(card));
   document.getElementById('changePlan').addEventListener('click',()=>{
     if(Object.keys(draft.entries).length && !confirm('החלפת האימון תנקה את התרגילים בטיוטה הנוכחית. להמשיך?')) return;
@@ -91,8 +89,8 @@ function renderExerciseCard(ex) {
   const entry=draft.entries[ex.id] || {weight:'',reps:'',rir:'',status:'pending'};
   const last=rirHistory(ex.id,historyCache,draft.date)[0];
   const baseline=!last?legacyBaseline(ex,historyCache,draft.date):null;
-  const goal=nextGoal(ex,historyCache,draft.date,workoutSafety());
-  const goalValue=goal.blocked?'אין המלצת התקדמות':goal.weight===null ? `${goal.reps} חזרות · בחר משקל` : `${goal.weight} ${ex.weightLabel} × ${goal.reps} חזרות`;
+  const goal=nextGoal(ex,historyCache,draft.date);
+  const goalValue=goal.weight===null ? `${goal.reps} חזרות · בחר משקל` : `${goal.weight} ${ex.weightLabel} × ${goal.reps} חזרות`;
   return `<article class="exercise-card ${entry.status==='completed'?'completed':entry.status==='skipped'?'skipped':''}" data-exercise="${ex.id}">
     <div class="exercise-card-head"><div><span class="exercise-group">${ex.group}</span><h2>${ex.nameHe}</h2><div class="exercise-english" dir="ltr">${ex.name}</div></div><span class="prescription">${ex.sets} סטים${ex.unilateral?' לכל צד':''}<br>${ex.min}–${ex.max} חזרות${ex.unilateral?' לכל צד':''}</span></div>
     ${ex.warmup?'<p class="warmup-note">חימום: 2–3 סטים לפני לחיצת החזה, ללא צורך בדיווח.</p>':''}
@@ -110,7 +108,7 @@ function bindExerciseCard(card) {
     const error=entryError(ex,entry);
     if(error){feedback.textContent=error;feedback.className='live-rec rec-neutral';return;}
     const temporary={programVersion:PROGRAM_VERSION,date:draft.date,createdAt:'9999',symptoms:draft.symptoms||[],symptomsReviewed:!!draft.symptomsReviewed,exercises:[{exerciseId:ex.id,weight:Number(entry.weight),reps:Number(entry.reps),rir:Number(entry.rir),sets:ex.sets}]};
-    const recommendation=nextGoal(ex,[temporary,...historyCache],draft.date,workoutSafety());
+    const recommendation=nextGoal(ex,[temporary,...historyCache],draft.date);
     feedback.textContent=`לאימון הבא: ${recommendation.text}${Number(entry.reps)<ex.min||Number(entry.reps)>ex.max?' הביצוע מחוץ לטווח שנקבע; הוא יישמר כפי שדווח.':''}`;
     feedback.className=`live-rec rec-${recommendation.kind}`;
   };
@@ -153,7 +151,6 @@ function updateProgress() {
 function validDate(value) {return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(value).getTime()) && new Date(value).toISOString().slice(0,10)===value;}
 async function savePlanWorkout() {
   if(saving)return;
-  if(!draft.symptomsReviewed){notice('יש להשלים את דיווח התסמינים, או לסמן שלא היו תסמינים אלה.',true);return;}
   const exercises=planExercises(draft.type).filter(ex=>draft.entries[ex.id]?.status==='completed').map(ex=>{
     const e=draft.entries[ex.id];
     return {exerciseId:ex.id,weight:Number(e.weight),reps:Number(e.reps),rir:Number(e.rir)};
@@ -193,9 +190,7 @@ async function bootPlanApp(session) {
   try {await loadExercises();await loadHistoryFromSupabase();}
   catch(err){console.error('App data load failed',err);panel.innerHTML='<div class="empty">טעינת הנתונים נכשלה. בדוק חיבור לאינטרנט ורענן את העמוד.</div>';selectPanel('workout');return;}
   document.querySelector('nav').classList.remove('hidden');document.getElementById('logoutBtn').classList.remove('hidden');
-  try {await loadProgressionSafety();}catch(err){console.error('Safety status load failed',err);}
   restoreDraft(session.user.id);
-  try{if(localStorage.getItem(`${draftKey}:symptom-hold`)==='true')progressionSafety.blocked=true;}catch(err){console.warn('Local safety state unavailable',err);}
   renderWorkout();selectPanel('workout');
 }
 async function initPlanApp() {

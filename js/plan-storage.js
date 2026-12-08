@@ -1,7 +1,6 @@
 async function savePlanSession(session) {
   const {data,error}=await supabaseClient.rpc(session.programVersion===PREVIOUS_PROGRAM_VERSION?'save_ab_workout':'save_ab_workout_v2',{payload:session});
   if(error)throw error;
-  if(session.symptoms?.length)progressionSafety={loaded:true,blocked:true};
   try{await loadHistoryFromSupabase();historyWarning='';}
   catch(err){
     console.warn('Saved workout; history refresh failed',err);
