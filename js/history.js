@@ -18,6 +18,8 @@ function transformSession(row){
     clientRequestId:row.client_request_id||null,
     createdAt:row.created_at||'',
     skippedCodes:row.skipped_codes||[],
+    symptoms:row.symptoms||[],
+    symptomsReviewed:row.symptoms_reviewed===true,
     exercises:(row.exercise_logs||[]).map(log=>{
       const ex=log.exercises||{};
       const meta=MUSCLE_GROUPS[ex.muscle_group];
@@ -70,7 +72,7 @@ function getExerciseHistory(exerciseId){
 
 // session: {date, bodyWeight, bodyFat, note, rating, exercises:[{exerciseId, weight, reps, rpe, recommendation}]}
 async function saveSession(session){
-  if(session.programVersion===PROGRAM_VERSION)return savePlanSession(session);
+  if(isABVersion(session.programVersion))return savePlanSession(session);
   const {data:sessionRow,error:sessErr}=await supabaseClient
     .from('workout_sessions')
     .insert({
@@ -133,6 +135,7 @@ function sessionFingerprint(session){
   return JSON.stringify({date:session.date,version:session.programVersion||null,type:session.workoutType||null,
     bodyWeight:session.bodyWeight??null,bodyFat:session.bodyFat??null,note:session.note||'',rating:session.rating??null,
     skipped:(session.skippedCodes||[]).slice().sort(),
+    symptoms:(session.symptoms||[]).slice().sort(),symptomsReviewed:!!session.symptomsReviewed,
     exercises:(session.exercises||[]).map(e=>[e.exerciseId,Number(e.weight??0),Number(e.reps),Number(e.rpe??0),e.rir??null]).sort((a,b)=>a[0].localeCompare(b[0]))});
 }
 
@@ -177,6 +180,8 @@ async function importJSON(){
             workoutType:session.workoutType||null,
             clientRequestId:session.clientRequestId||crypto.randomUUID(),
             skippedCodes:session.skippedCodes||[],
+            symptoms:session.symptoms||[],
+            symptomsReviewed:!!session.symptomsReviewed,
             exercises
           });
           imported++;
@@ -212,6 +217,8 @@ function exportExcel(){
         'RIR':ex.rir??'',
         'אימון':session.workoutType||'גוף מלא',
         'תוכנית':session.programVersion||'קודמת',
+        'תסמינים':(session.symptoms||[]).map(code=>SYMPTOMS[code]||code).join(', '),
+        'דיווח תסמינים הושלם':session.symptomsReviewed?'כן':'לא דווח',
         'סטים':ex.sets??'',
         'לכל צד':ex.unilateral?'כן':'',
         'יחידת משקל':ex.weightLabel||'ק״ג',
